@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Orbit Sort</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#EEF2F6; --card:#FFFFFF; --ink:#14233A; --muted:#536175; --line:#D3DBE4; --codebg:#F5F7FA;
+  --copy:#2456A6; --cc:#2B7A4B; --pd:#9A650A; --plag:#B3261E;
+  --good:#2B7A4B; --bad:#B3261E;
+  /* space game palette (same in both themes) */
+  --space:#0E1A33; --space2:#16264A; --star:#DCE6F5; --hull:#1E3159; --hullLine:#3A5288;
+  --sCopy:#86AEF2; --sCc:#74CD98; --sPd:#E3B451; --sPlag:#F37F76;
+  --display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body:"Atkinson Hyperlegible", "Segoe UI", Verdana, system-ui, sans-serif;
+  color-scheme: light;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#111924; --card:#1A2433; --ink:#E5EBF2; --muted:#9DABBC; --line:#2D3B4F; --codebg:#141D29;
+    --copy:#86AEF2; --cc:#74CD98; --pd:#E3B451; --plag:#F37F76;
+    --good:#74CD98; --bad:#F37F76; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#111924; --card:#1A2433; --ink:#E5EBF2; --muted:#9DABBC; --line:#2D3B4F; --codebg:#141D29;
+  --copy:#86AEF2; --cc:#74CD98; --pd:#E3B451; --plag:#F37F76;
+  --good:#74CD98; --bad:#F37F76; color-scheme: dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:1.0625rem;line-height:1.55}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--paper)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 1.25rem}
+h1,h2,h3{font-family:var(--display);line-height:1.12;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--copy);outline-offset:2px;border-radius:4px}
+
+#view-orbit > h1{font-size:clamp(1.8rem,5vw,2.4rem);font-weight:800;letter-spacing:-.01em}
+.lede{color:var(--muted);max-width:80ch;margin:.35rem 0 .9rem}
+.lede kbd{font-family:inherit;font-weight:700;color:var(--ink);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 .35rem;background:var(--card)}
+main{padding:1.25rem 0 1.5rem}
+.actions{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1rem}
+.btn{padding:.7rem 1.15rem;border-radius:10px;border:2px solid var(--ink);background:var(--ink);color:var(--paper);font-weight:700}
+.btn.ghost{background:transparent;color:var(--ink)}
+
+/* ---------- Orbit Sort ---------- */
+.hud{display:flex;flex-wrap:wrap;gap:.4rem 1.25rem;align-items:center;font-weight:700;color:var(--muted);margin-bottom:.6rem}
+.hud b{color:var(--ink);font-family:var(--display);font-size:1.15rem}
+.hud .shields{letter-spacing:.15em;color:var(--sCopy)}
+.hud .spacer{flex:1}
+.hud .pausebtn{background:none;border:1px solid var(--line);border-radius:8px;padding:.3rem .75rem;font-weight:700;color:var(--ink)}
+.space{position:relative;height:clamp(520px,calc(100vh - 215px),900px);height:clamp(520px,calc(100dvh - 215px),900px);border-radius:16px;overflow:hidden;color:#EAF0F8;
+  background:
+    radial-gradient(1.5px 1.5px at 12% 18%, var(--star) 50%, transparent 51%),
+    radial-gradient(1px 1px at 33% 72%, var(--star) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 57% 30%, var(--star) 50%, transparent 51%),
+    radial-gradient(1px 1px at 78% 12%, var(--star) 50%, transparent 51%),
+    radial-gradient(1px 1px at 88% 58%, var(--star) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 22% 48%, var(--star) 50%, transparent 51%),
+    radial-gradient(1px 1px at 66% 84%, var(--star) 50%, transparent 51%),
+    radial-gradient(1px 1px at 45% 8%, var(--star) 50%, transparent 51%),
+    radial-gradient(ellipse at 80% 0%, #2A3F75 0%, transparent 55%),
+    linear-gradient(180deg, var(--space) 0%, var(--space2) 100%);}
+.capsule{position:absolute;left:0;top:0;width:280px;transition:left .14s ease-out,width .14s;transform-origin:center;background:var(--hull);border:2px solid var(--hullLine);border-radius:22px 22px 14px 14px;padding:.85rem 1.1rem 1rem;box-shadow:0 0 0 4px rgba(14,26,51,.6),0 12px 30px rgba(0,0,0,.35);font-size:clamp(1rem,1.25vw,1.2rem);line-height:1.45;will-change:top}
+.capsule::before{content:"";position:absolute;left:50%;bottom:-12px;width:38%;height:10px;transform:translateX(-50%);border-radius:0 0 50% 50%;background:radial-gradient(ellipse at top,#F2B66A 0%,rgba(242,140,80,.5) 45%,transparent 75%)}
+.capsule .clabel{display:block;font-size:.78rem;font-weight:700;color:#9FB3D6;margin-bottom:.2rem}
+.capsule.fly{transition:transform .38s cubic-bezier(.55,0,.75,.4),opacity .38s;opacity:0}
+.capsule.hit{animation:shake .35s}
+@keyframes shake{25%{margin-left:-8px}75%{margin-left:8px}}
+.beam{position:absolute;width:0;border-left:3px dashed var(--c);opacity:.7;pointer-events:none;transition:left .14s ease-out}
+.beam[hidden]{display:none}
+.dangerline{position:absolute;left:0;right:0;height:2px;background:repeating-linear-gradient(90deg,#F37F76 0 10px,transparent 10px 18px);opacity:.55}
+.bays{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem;padding:.6rem;background:linear-gradient(180deg,rgba(14,26,51,0),rgba(14,26,51,.85) 30%)}
+.bay{position:relative;display:flex;flex-direction:column;align-items:center;gap:.2rem;padding:.55rem .3rem .5rem;border-radius:12px 12px 6px 6px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 14%,var(--space));color:#F2F6FB;font-weight:700;font-size:.95rem;line-height:1.15;text-align:center}
+.bay .sym{width:2.1rem;height:2.1rem;border-radius:50%;border:2px solid var(--c);color:var(--c);display:grid;place-items:center;font-family:var(--display);font-weight:800;font-size:.85rem;background:var(--space)}
+.bay .key{position:absolute;top:.3rem;left:.45rem;font-size:.72rem;color:#9FB3D6}
+.bay:hover:not(:disabled){background:color-mix(in srgb,var(--c) 28%,var(--space))}
+.bay:disabled{cursor:default}
+.bay.target{background:color-mix(in srgb,var(--c) 32%,var(--space));box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 45%,transparent),0 0 24px color-mix(in srgb,var(--c) 40%,transparent)}
+.bay.flash{background:color-mix(in srgb,var(--c) 45%,var(--space))}
+@media (max-width:620px){.bays{gap:.3rem;padding:.4rem}.bay{font-size:.72rem;padding:.4rem .15rem}.bay .key{display:none}.bay .sym{width:1.6rem;height:1.6rem;font-size:.68rem}}
+.pop{position:absolute;left:50%;transform:translateX(-50%);font-family:var(--display);font-weight:800;font-size:1.5rem;color:var(--sCc);pointer-events:none;animation:rise .9s forwards;white-space:nowrap}
+@keyframes rise{to{transform:translate(-50%,-50px);opacity:0}}
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:1rem;background:rgba(10,18,36,.82);z-index:3}
+.overlay[hidden]{display:none}
+.panel{width:min(560px,100%);max-height:100%;overflow:auto;background:#F7F9FC;color:#14233A;border-radius:14px;padding:1.3rem 1.35rem;border-top:6px solid var(--c,#86AEF2)}
+.panel h3{font-size:1.5rem;font-weight:800}
+.panel p{margin:.5rem 0}
+.panel .muted{color:#536175}
+.panel .big{font-family:var(--display);font-size:3rem;font-weight:800;line-height:1;margin:.3rem 0}
+.panel .scen{font-style:italic;color:#36465C}
+.panel .btn{border-color:#14233A;background:#14233A;color:#F7F9FC}
+.panel .btn.ghost{background:transparent;color:#14233A}
+.panel ul{padding-left:1.1rem;margin:.4rem 0}
+.panel li{margin-bottom:.35rem}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.4rem .9rem;margin:.6rem 0 .2rem;font-size:.95rem}
+.legend span b{font-family:var(--display)}
+.ticker{margin-top:.75rem;min-height:3.2rem;padding:.7rem .9rem;border-radius:10px;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--c,var(--line));color:var(--ink)}
+.ticker .lbl{font-weight:700}
+@media (prefers-reduced-motion:reduce){.capsule.hit,.pop{animation:none}.capsule,.capsule.fly,.beam{transition:none}}
+
+footer{border-top:1px solid var(--line);padding:1.5rem 0 2.5rem;color:var(--muted);font-size:.92rem}
+footer p{margin:.3rem 0}
+.themebtn{background:none;border:1px solid var(--line);border-radius:8px;padding:.35rem .7rem;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<main class="wrap">
+  <section id="view-orbit" aria-labelledby="h-orbit">
+    <h1 id="h-orbit">Orbit Sort</h1>
+    <p class="lede">Cargo capsules are falling toward the station. Read each scenario, then steer it over the right docking bay with <kbd>←</kbd> <kbd>→</kbd>. Hold <kbd>↓</kbd> to fall faster or press <kbd>Space</kbd> to drop. On a touchscreen, tap a bay.</p>
+    <div class="hud" aria-live="off">
+      <span>Score <b id="oScore">0</b></span>
+      <span>Shields <b class="shields" id="oShields" aria-label="3 shields">◆◆◆</b></span>
+      <span>Level <b id="oLevel">1</b></span>
+      <span>Capsule <b id="oCount">0</b> of <b id="oTotal">0</b></span>
+      <span class="spacer"></span>
+      <button class="pausebtn" type="button" id="oPause" hidden>Pause</button>
+    </div>
+    <div class="space" id="space">
+      <div class="beam" id="beam" hidden></div>
+      <div class="capsule" id="capsule" hidden></div>
+      <div class="dangerline" id="danger"></div>
+      <div class="bays" id="bays"></div>
+      <div class="overlay" id="overlay"></div>
+    </div>
+    <div class="ticker" id="ticker" aria-live="polite"><span class="lbl">Mission log:</span> waiting for launch.</div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Learning activity created by B.Estes assisted with AI, used with permission.</p>
+    <p>This is for learning, not legal advice. Laws differ by country; this program describes United States law.</p>
+    <p><button class="themebtn" id="themeBtn" type="button">Switch light / dark</button></p>
+  </div>
+</footer>
+
+<script>
+/* ---------- Categories ---------- */
+const CATS = {
+  copyright:{label:"Copyright", sym:"©", color:"var(--copy)", space:"var(--sCopy)"},
+  cc:{label:"Creative Commons", sym:"CC", color:"var(--cc)", space:"var(--sCc)"},
+  pd:{label:"Public domain", sym:"PD", color:"var(--pd)", space:"var(--sPd)"},
+  plag:{label:"Plagiarism", sym:"!", color:"var(--plag)", space:"var(--sPlag)"}
+};
+const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const shuffle = a => { const b=a.slice(); for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];} return b; };
+const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- Storage (per device; safe if blocked) ---------- */
+function load(key, fallback){ try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; } catch(e){ return fallback; } }
+function store(key, val){ try { localStorage.setItem(key, JSON.stringify(val)); } catch(e){} }
+let progress = load("wot-progress", {});
+if(typeof progress !== "object" || !progress) progress = {};
+function saveBest(key, score){
+  if(!(progress[key] >= score)) progress[key] = score;
+  store("wot-progress", progress);
+  return progress[key];
+}
+
+/* ---------- Orbit Sort ---------- */
+const SORT_KEYS = ["copyright","cc","pd","plag"];
+const SORT = [
+  // Copyright
+  {s:"Ava writes an original poem and saves it on her laptop. She never registers it anywhere, but it’s already protected.", a:"copyright", why:"Copyright is automatic the moment a work is saved or written down."},
+  {s:"Leo puts a hit pop song in his app as background music and posts the app online without asking.", a:"copyright", why:"The song is protected by copyright. Using it without permission is infringement."},
+  {s:"You finish your Create task program and save it. Now nobody else can copy and share your code without your permission.", a:"copyright", why:"You own the copyright to code you write, automatically."},
+  {s:"Maya finds a cool photo on a search engine. There’s no license anywhere on the page, so she has to ask the photographer before using it.", a:"copyright", why:"With no license, assume the work is copyrighted. Finding it online is not permission."},
+  {s:"A movie studio gets a full copy of its new film taken down after someone uploads it to a video site.", a:"copyright", why:"The studio owns the copyright, so it controls who can copy and share the film."},
+  {s:"An orchestra records Beethoven’s Fifth Symphony in 2021, and nobody can copy that recording without the orchestra’s permission.", a:"copyright", why:"Beethoven’s music is public domain, but a new recording of it gets its own copyright."},
+  // Creative Commons
+  {s:"A photographer posts a photo with a note: anyone can use it, as long as they give her credit.", a:"cc", why:"That’s a Creative Commons BY (Attribution) license: permission ahead of time, with one condition."},
+  {s:"A student reuses part of a Wikipedia article, credits Wikipedia, and shares her version under the same license.", a:"cc", why:"Wikipedia uses CC BY-SA: give credit and share alike."},
+  {s:"A musician says anyone may remix her song with credit, but nobody may sell it.", a:"cc", why:"That’s CC BY-NC: Attribution plus NonCommercial."},
+  {s:"Jamal filters an image search to show only Creative Commons results, then credits the artist in his app.", a:"cc", why:"He found work with a Creative Commons license and followed its credit rule."},
+  {s:"An artist lets people share her drawing with credit, but says they can’t change it.", a:"cc", why:"That’s CC BY-ND: Attribution plus NoDerivatives."},
+  {s:"A game developer releases sound effects that anyone can use in their own games, as long as they list her name in the credits.", a:"cc", why:"A free license with a credit condition is Creative Commons BY."},
+  // Public domain
+  {s:"A drama club performs Romeo and Juliet and sells tickets without asking anyone for permission.", a:"pd", why:"Shakespeare’s plays are centuries old. Anyone can use them freely."},
+  {s:"A student uses a photo of Earth taken by NASA astronauts in her app, with no permission needed.", a:"pd", why:"Most works made by the U.S. federal government, like many NASA photos, are public domain."},
+  {s:"Anyone can now make cartoons using the 1928 Steamboat Willie version of Mickey Mouse.", a:"pd", why:"That 1928 film entered the U.S. public domain in 2024. Later Mickeys are still protected."},
+  {s:"A website posts the full text of Pride and Prejudice (1813) for anyone to read and download for free.", a:"pd", why:"A book published over 200 years ago has no copyright left."},
+  {s:"A student builds a quiz app using a list of the 50 U.S. state capitals.", a:"pd", why:"Plain facts can’t be copyrighted, so anyone can use them."},
+  {s:"A game designer uses Beethoven’s sheet music from 1808 to make her own new soundtrack.", a:"pd", why:"Beethoven’s compositions are in the public domain. (Someone else’s modern recording would not be.)"},
+  // Plagiarism
+  {s:"Jordan pastes paragraphs from a website into his essay with no quotation marks and no citation.", a:"plag", why:"Presenting someone else’s words as your own is plagiarism."},
+  {s:"Sam pastes AI-generated code into his project and tells the class he wrote all of it himself.", a:"plag", why:"Claiming AI-written work as your own is plagiarism."},
+  {s:"Riley copies a classmate’s Create task code and turns it in with only Riley’s name on it.", a:"plag", why:"Submitting someone else’s code as yours is plagiarism."},
+  {s:"Nia copies a speech from Hamlet into her creative writing assignment and says she wrote it.", a:"plag", why:"Tricky one! Hamlet is public domain, but claiming you wrote it is still plagiarism."},
+  {s:"Theo copies a GitHub project, changes the variable names, and presents it as his own original program.", a:"plag", why:"Renaming variables doesn’t make code yours. Passing it off as original is plagiarism."},
+  {s:"Ella translates an English blog post into Spanish and turns it in as her own original writing.", a:"plag", why:"Translating someone’s work doesn’t make it yours. Without credit, it’s plagiarism."}
+];
+
+const space = document.getElementById("space");
+const capsule = document.getElementById("capsule");
+const beam = document.getElementById("beam");
+const overlay = document.getElementById("overlay");
+const baysEl = document.getElementById("bays");
+const danger = document.getElementById("danger");
+const ticker = document.getElementById("ticker");
+const pauseBtn = document.getElementById("oPause");
+const hudEl = id => document.getElementById(id);
+
+baysEl.innerHTML = SORT_KEYS.map((k,i)=>`<button class="bay" type="button" data-k="${k}" style="--c:${CATS[k].space}"><span class="key">${i+1}</span><span class="sym" aria-hidden="true">${esc(CATS[k].sym)}</span>${CATS[k].label}</button>`).join("");
+const bayBtns = [...baysEl.querySelectorAll(".bay")];
+hudEl("oTotal").textContent = SORT.length;
+
+const G = { queue:[], idx:0, score:0, shields:3, streak:0, correct:0, level:1, y:0, dur:15000, elapsed:0, lastT:0, lane:0, fast:false, running:false, paused:false, busy:false, raf:0, missed:[], cur:null };
+
+function durFor(level){ return Math.max(6500, 15000 - (level-1)*2000); }
+function updateHud(){
+  hudEl("oScore").textContent = G.score;
+  hudEl("oShields").textContent = "◆".repeat(G.shields) + "◇".repeat(3-G.shields);
+  hudEl("oShields").setAttribute("aria-label", `${G.shields} shields`);
+  hudEl("oLevel").textContent = G.level;
+  hudEl("oCount").textContent = Math.min(G.idx+1, SORT.length);
+}
+/* Lane geometry comes from the bay buttons, so capsules always line up with them. */
+function lanes(){
+  const sr = space.getBoundingClientRect();
+  return bayBtns.map(b=>{ const r = b.getBoundingClientRect(); return { left:r.left-sr.left, width:r.width, center:r.left-sr.left+r.width/2 }; });
+}
+function placeCapsule(){
+  const L = lanes(), lane = L[G.lane];
+  const wide = L[0].width < 210;            // small screens: keep the text readable at full width
+  if(wide){ capsule.style.width = (space.clientWidth - 24) + "px"; capsule.style.left = "12px"; }
+  else { const w = lane.width + 10; capsule.style.width = w + "px"; capsule.style.left = Math.max(6, Math.min(space.clientWidth - w - 6, lane.center - w/2)) + "px"; }
+  const baysTop = space.clientHeight - baysEl.offsetHeight;
+  const span = Math.max(40, baysTop - capsule.offsetHeight - 26);
+  const top = 8 + G.y*span;
+  capsule.style.top = top + "px";
+  danger.style.top = (baysTop - 6) + "px";
+  const beamTop = top + capsule.offsetHeight + 10;
+  beam.style.left = (lane.center - 1.5) + "px";
+  beam.style.top = beamTop + "px";
+  beam.style.height = Math.max(0, baysTop - beamTop - 4) + "px";
+  beam.style.setProperty("--c", CATS[SORT_KEYS[G.lane]].space);
+  bayBtns.forEach((b,i)=>b.classList.toggle("target", i===G.lane));
+}
+function showOverlay(html, color){
+  overlay.innerHTML = `<div class="panel" style="--c:${color||"var(--sCopy)"}">${html}</div>`;
+  overlay.hidden = false;
+  const b = overlay.querySelector("[data-primary]"); if(b) b.focus({preventScroll:true});
+}
+function hideOverlay(){ overlay.hidden = true; overlay.innerHTML = ""; }
+function setBays(on){ bayBtns.forEach(b=>b.disabled = !on); }
+
+function intro(){
+  G.running = false; capsule.hidden = true; beam.hidden = true; pauseBtn.hidden = true; setBays(false);
+  bayBtns.forEach(b=>b.classList.remove("target"));
+  const best = progress.orbit || 0;
+  showOverlay(`<h3>Orbit Sort</h3>
+    <p>Each falling capsule carries a scenario. Steer it into the bay that best describes it:</p>
+    <div class="legend">
+      <span><b style="color:var(--copy)">Copyright</b>: protected work, permission needed</span>
+      <span><b style="color:var(--cc)">Creative Commons</b>: free to use if you follow the license</span>
+      <span><b style="color:var(--pd)">Public domain</b>: nobody owns it</span>
+      <span><b style="color:var(--plag)">Plagiarism</b>: claiming someone else’s work</span>
+    </div>
+    <p><strong>Controls:</strong> ← → steer, hold ↓ to fall faster, Space to drop now. Keys 1 to 4 drop straight into a bay. On a touchscreen, tap a bay. P pauses.</p>
+    <p class="muted">Faster landings earn more points. Landing in the wrong bay costs a shield. Capsules speed up as you level up.${best?` Your best on this device: ${best}.`:""}</p>
+    <div class="actions"><button class="btn" type="button" data-primary>Launch</button></div>`);
+  overlay.querySelector("[data-primary]").addEventListener("click", start);
+}
+function start(){
+  Object.assign(G, { queue:shuffle(SORT), idx:0, score:0, shields:3, streak:0, correct:0, level:1, missed:[], running:true, paused:false, busy:false, fast:false });
+  hideOverlay(); pauseBtn.hidden = false; pauseBtn.textContent = "Pause";
+  ticker.style.setProperty("--c","var(--line)");
+  ticker.innerHTML = `<span class="lbl">Mission log:</span> capsules incoming. Steer with ← →.`;
+  space.scrollIntoView({block:"nearest", behavior: reduceMotion() ? "auto" : "smooth"});
+  spawn();
+}
+function spawn(){
+  if(G.idx >= G.queue.length) return finish(true);
+  G.cur = G.queue[G.idx];
+  G.y = 0; G.elapsed = 0; G.dur = durFor(G.level); G.busy = false;
+  G.lane = Math.floor(Math.random()*4);
+  capsule.className = "capsule"; capsule.style.transform = ""; capsule.style.opacity = "";
+  capsule.style.transition = "none";                     // appear in the new lane without sliding
+  capsule.innerHTML = `<span class="clabel">Incoming capsule</span>${esc(G.cur.s)}`;
+  capsule.hidden = false; beam.hidden = false;
+  setBays(true); updateHud(); placeCapsule();
+  void capsule.offsetWidth; capsule.style.transition = "";
+  G.lastT = performance.now();
+  cancelAnimationFrame(G.raf); G.raf = requestAnimationFrame(loop);
+}
+function loop(t){
+  if(!G.running || G.paused || G.busy) return;
+  const dt = Math.min(100, t - G.lastT); G.lastT = t;
+  G.elapsed += dt;
+  G.y += dt / G.dur * (G.fast ? 6 : 1);
+  if(G.y >= 1){ G.y = 1; placeCapsule(); return land(G.lane); }
+  placeCapsule();
+  G.raf = requestAnimationFrame(loop);
+}
+function steer(dir){
+  if(!G.running || G.paused || G.busy) return;
+  const next = Math.max(0, Math.min(3, G.lane + dir));
+  if(next !== G.lane){ G.lane = next; placeCapsule(); }
+}
+function dropInto(lane){
+  if(!G.running || G.paused || G.busy) return;
+  G.lane = lane; placeCapsule();
+  land(lane);
+}
+function land(lane){
+  if(G.busy) return;
+  const k = SORT_KEYS[lane], bay = bayBtns[lane];
+  bay.classList.add("flash"); setTimeout(()=>bay.classList.remove("flash"), 250);
+  if(k === G.cur.a) hit(bay); else miss(k);
+}
+function hit(bay){
+  G.busy = true; G.fast = false; cancelAnimationFrame(G.raf);
+  G.streak++; G.correct++;
+  const pts = 100 + Math.round(100*Math.max(0, 1 - G.elapsed/G.dur)) + (G.streak>=3 ? 50 : 0);
+  G.score += pts;
+  const newLevel = 1 + Math.floor(G.correct/5);
+  const levelUp = newLevel > G.level; G.level = newLevel;
+  beam.hidden = true;
+  const cr = capsule.getBoundingClientRect(), br = bay.getBoundingClientRect();
+  const dx = (br.left+br.width/2) - (cr.left+cr.width/2), dy = (br.top+br.height/2) - (cr.top+cr.height/2);
+  capsule.style.transform = `translate(${dx}px, ${dy}px) scale(.15)`;
+  capsule.classList.add("fly");
+  const pop = document.createElement("div"); pop.className = "pop";
+  pop.style.top = (space.clientHeight - baysEl.offsetHeight - 50) + "px";
+  pop.style.left = (bay.getBoundingClientRect().left - space.getBoundingClientRect().left + bay.offsetWidth/2) + "px";
+  pop.textContent = `+${pts}${G.streak>=3?" streak!":""}`;
+  space.appendChild(pop); setTimeout(()=>pop.remove(), 900);
+  const c = CATS[G.cur.a];
+  ticker.style.setProperty("--c", c.color);
+  ticker.innerHTML = `<span class="lbl">Docked in ${c.label}${levelUp?`. Level ${G.level}: capsules speeding up`:""}.</span> ${G.cur.why}`;
+  setBays(false); updateHud();
+  setTimeout(()=>{ G.idx++; spawn(); }, reduceMotion() ? 150 : 420);
+}
+function miss(pick){
+  G.busy = true; G.fast = false; cancelAnimationFrame(G.raf);
+  G.shields--; G.streak = 0; G.missed.push(G.cur);
+  capsule.classList.remove("hit"); void capsule.offsetWidth; capsule.classList.add("hit");
+  setBays(false); updateHud();
+  const c = CATS[G.cur.a];
+  showOverlay(`<h3>Wrong bay: you landed in ${CATS[pick].label}</h3>
+    <p class="scen">“${esc(G.cur.s)}”</p>
+    <p><strong>Correct bay: ${c.label}.</strong> ${G.cur.why}</p>
+    <p class="muted">${G.shields>0 ? `Shields left: ${G.shields}` : "No shields left."}</p>
+    <div class="actions"><button class="btn" type="button" data-primary>${G.shields>0?"Continue":"See results"}</button></div>`, c.space);
+  overlay.querySelector("[data-primary]").addEventListener("click", ()=>{
+    hideOverlay();
+    if(G.shields<=0) return finish(false);
+    G.idx++; spawn();
+  });
+}
+function finish(complete){
+  G.running = false; cancelAnimationFrame(G.raf);
+  capsule.hidden = true; beam.hidden = true; pauseBtn.hidden = true; setBays(false);
+  bayBtns.forEach(b=>b.classList.remove("target"));
+  const best = saveBest("orbit", G.score);
+  const sorted = G.correct;
+  const title = complete ? (G.missed.length ? "Mission complete" : "Perfect mission!") : "Shields down";
+  showOverlay(`<h3>${title}</h3>
+    <div class="big">${G.score}</div>
+    <p>You sorted ${sorted} capsule${sorted===1?"":"s"} correctly${complete?"":` before your shields ran out`}. Best on this device: ${best}.</p>
+    ${G.missed.length?`<p><strong>Review these:</strong></p><ul>${G.missed.map(m=>`<li>${esc(m.s)} <strong>(${CATS[m.a].label})</strong></li>`).join("")}</ul>`:""}
+    <div class="actions"><button class="btn" type="button" data-primary>Play again</button></div>`, complete?"var(--sCc)":"var(--sPlag)");
+  overlay.querySelector("[data-primary]").addEventListener("click", start);
+}
+function pause(){
+  if(!G.running || G.paused || !overlay.hidden) return;
+  G.paused = true; G.fast = false; cancelAnimationFrame(G.raf); setBays(false); pauseBtn.textContent = "Resume";
+  showOverlay(`<h3>Paused</h3><p class="muted">The capsule is waiting.</p><div class="actions"><button class="btn" type="button" data-primary>Resume</button></div>`);
+  overlay.querySelector("[data-primary]").addEventListener("click", resume);
+}
+function resume(){
+  if(!G.paused) return;
+  G.paused = false; hideOverlay(); pauseBtn.textContent = "Pause";
+  if(!G.busy){ setBays(true); G.lastT = performance.now(); G.raf = requestAnimationFrame(loop); }
+}
+pauseBtn.addEventListener("click", ()=> G.paused ? resume() : pause());
+baysEl.addEventListener("click", e=>{ const b = e.target.closest(".bay"); if(b) dropInto(bayBtns.indexOf(b)); });
+document.addEventListener("keydown", e=>{
+  const playing = G.running && !G.paused && overlay.hidden;
+  if(playing){
+    if(e.key==="ArrowLeft"){ e.preventDefault(); steer(-1); return; }
+    if(e.key==="ArrowRight"){ e.preventDefault(); steer(1); return; }
+    if(e.key==="ArrowDown"){ e.preventDefault(); G.fast = true; return; }
+    if(e.key==="ArrowUp"){ e.preventDefault(); return; }
+    if(e.key===" " || e.key==="Spacebar"){ e.preventDefault(); if(!G.busy) land(G.lane); return; }
+    if(e.key>="1" && e.key<="4"){ e.preventDefault(); dropInto(+e.key-1); return; }
+  }
+  if((e.key==="p"||e.key==="P"||e.key==="Escape") && G.running){ G.paused ? resume() : pause(); }
+});
+document.addEventListener("keyup", e=>{ if(e.key==="ArrowDown") G.fast = false; });
+window.addEventListener("blur", ()=>{ G.fast = false; });
+document.addEventListener("visibilitychange", ()=>{ if(document.hidden) pause(); });
+window.addEventListener("resize", ()=>{ if(G.running && !capsule.hidden) placeCapsule(); });
+
+intro();
+
+/* ---------- Theme ---------- */
+document.getElementById("themeBtn").addEventListener("click", ()=>{
+  const r = document.documentElement;
+  const dark = r.dataset.theme ? r.dataset.theme==="dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  r.dataset.theme = dark ? "light" : "dark";
+});
+</script>
+</body>
+</html>
